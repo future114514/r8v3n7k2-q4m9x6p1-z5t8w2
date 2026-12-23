@@ -30,14 +30,19 @@ def _date_part(value) -> str:
     return match.group(0) if match else ""
 
 
+# One-off 3D coupon claim date for this month; later months keep the regular day-1 gate.
+SPECIAL_CLAIM_DATES = frozenset({"2026-12-24"})
+
+
 def scheduled(task_date, group_code: str) -> bool:
-    """Run on the first day of each month for every configured daily group."""
+    """Run on the first day of each month, plus explicit one-off claim dates."""
     try:
         day = date.fromisoformat(_date_part(task_date))
     except ValueError:
         return False
     group = str(group_code or "").strip().lower()
-    return day.day == 1 and (group == "test" or bool(SUPPORTED_GROUP_RE.fullmatch(group)))
+    day_matches = day.day == 1 or day.isoformat() in SPECIAL_CLAIM_DATES
+    return day_matches and (group == "test" or bool(SUPPORTED_GROUP_RE.fullmatch(group)))
 
 
 def empty_result(task_date="", group_code="") -> dict:

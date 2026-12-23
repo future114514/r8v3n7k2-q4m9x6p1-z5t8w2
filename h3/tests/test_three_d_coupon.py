@@ -42,6 +42,13 @@ def test_monthly_schedule_covers_daily_groups_only():
     assert not scheduled("2027-01-01", "gift_test")
 
 
+def test_special_claim_date_is_one_day_only():
+    assert scheduled("2026-12-24", "old1")
+    assert not scheduled("2026-12-23", "old1")
+    assert not scheduled("2027-12-24", "old1")
+    assert not scheduled("2026-12-24", "gift_test")
+
+
 def test_high_value_is_preferred_and_confirmed():
     page = FakePage(
         {HIGH_VALUE_CODE: state(2), X_RESIN_CODE: state(2)},
