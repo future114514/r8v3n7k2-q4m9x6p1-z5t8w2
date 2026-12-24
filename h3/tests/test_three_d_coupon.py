@@ -10,6 +10,7 @@ from h3.three_d_coupon import (
 @pytest.fixture(autouse=True)
 def _coupon_page(monkeypatch):
     monkeypatch.setattr(three_d_coupon, "PAGE_URL", "https://example.test/freePrint")
+    monkeypatch.setattr(three_d_coupon, "ENABLED", True)
 
 
 class FakePage:
@@ -42,11 +43,10 @@ def test_monthly_schedule_covers_daily_groups_only():
     assert not scheduled("2027-01-01", "gift_test")
 
 
-def test_special_claim_date_is_one_day_only():
-    assert scheduled("2026-12-24", "old1")
-    assert not scheduled("2026-12-23", "old1")
-    assert not scheduled("2027-12-24", "old1")
-    assert not scheduled("2026-12-24", "gift_test")
+def test_feature_flag_disables_schedule(monkeypatch):
+    monkeypatch.setattr(three_d_coupon, "ENABLED", False)
+    assert not scheduled("2027-01-01", "old1")
+    assert not scheduled("2026-12-24", "old1")
 
 
 def test_high_value_is_preferred_and_confirmed():

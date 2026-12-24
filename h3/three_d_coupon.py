@@ -11,6 +11,11 @@ import os
 import re
 
 
+# Master switch for the monthly 3D coupon component. Keep off while the
+# official eligibility/page endpoints are unreliable.
+ENABLED = False
+
+
 PAGE_URL = os.getenv("THREE_D_COUPON_PAGE_URL", "").strip()
 STATUS_PATH = "/3dp/coupon/enableReceiveFreeNew"
 CLAIM_PATH = "/3dp/coupon/receiveCoupons"
@@ -30,19 +35,16 @@ def _date_part(value) -> str:
     return match.group(0) if match else ""
 
 
-# One-off 3D coupon claim date for this month; later months keep the regular day-1 gate.
-SPECIAL_CLAIM_DATES = frozenset({"2026-12-24"})
-
-
 def scheduled(task_date, group_code: str) -> bool:
-    """Run on the first day of each month, plus explicit one-off claim dates."""
+    """Run on the first day of each month for every configured daily group."""
+    if not ENABLED:
+        return False
     try:
         day = date.fromisoformat(_date_part(task_date))
     except ValueError:
         return False
     group = str(group_code or "").strip().lower()
-    day_matches = day.day == 1 or day.isoformat() in SPECIAL_CLAIM_DATES
-    return day_matches and (group == "test" or bool(SUPPORTED_GROUP_RE.fullmatch(group)))
+    return day.day == 1 and (group == "test" or bool(SUPPORTED_GROUP_RE.fullmatch(group)))
 
 
 def empty_result(task_date="", group_code="") -> dict:
