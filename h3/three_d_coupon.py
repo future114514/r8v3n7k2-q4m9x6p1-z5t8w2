@@ -10,13 +10,19 @@ from datetime import date
 import os
 import re
 
+import requests
 
-# Master switch for the monthly 3D coupon component. Keep off while the
-# official eligibility/page endpoints are unreliable.
-ENABLED = False
+
+# Monthly 3D coupon component. Each run establishes a separate
+# jlc-3dp.cn CAS session before querying eligibility.
+ENABLED = True
 
 
 PAGE_URL = os.getenv("THREE_D_COUPON_PAGE_URL", "").strip()
+CAS_ORIGIN = "https://passport.jlc.com"
+THREE_D_ORIGIN = "https://www.jlc-3dp.cn"
+THREE_D_APP_ID = "JLC_3DP"
+THREE_D_LOGIN_PATH = "/3dpportal/login/login-by-code"
 STATUS_PATH = "/3dp/coupon/enableReceiveFreeNew"
 CLAIM_PATH = "/3dp/coupon/receiveCoupons"
 HIGH_VALUE_CODE = "FREE_NEW_MULTI_MATERIAL"
@@ -92,6 +98,83 @@ def _success(payload) -> bool:
     if not isinstance(payload, dict):
         return False
     return payload.get("code") in (0, 200, "0", "200") and payload.get("success") is not False
+
+
+def _ensure_3d_login(page) -> tuple[bool, str]:
+    """Establish the separate jlc-3dp.cn CAS session from the JLC browser cookies."""
+    context = getattr(page, "context", None)
+    if context is None:
+        # Unit tests use a lightweight fake page; they inject API responses directly.
+        return True, ""
+    try:
+        browser_cookies = context.cookies()
+    except Exception:
+        return False, "browser cookies unavailable"
+    cookie_map = {
+        str(cookie.get("name")): str(cookie.get("value") or "")
+        for cookie in browser_cookies
+        if cookie.get("name")
+    }
+    if cookie_map.get("SANWEIHOU_SESSION_ID"):
+        return True, ""
+    if not cookie_map.get("tgc"):
+        return False, "missing passport tgc"
+    passport_cookies = {
+        name: cookie_map[name]
+        for name in ("tgc", "PROD-JLC-CAS-SID", "JSESSIONID")
+        if cookie_map.get(name)
+    }
+    headers = {
+        "accept": "application/json, text/plain, */*",
+        "content-type": "application/json",
+        "origin": "https://www.jlc.com",
+        "referer": "https://www.jlc.com/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+    }
+    last_error = ""
+    for _ in range(2):
+        try:
+            response = requests.post(
+                CAS_ORIGIN + "/api/cas/sso/check-login",
+                json={"appId": THREE_D_APP_ID},
+                cookies=passport_cookies,
+                headers=headers,
+                timeout=25,
+            )
+            payload = response.json()
+            auth_code = ((payload.get("data") or {}).get("code")
+                         if isinstance(payload, dict) else "") or ""
+            if response.status_code != 200 or not auth_code:
+                last_error = f"cas={response.status_code}/{payload.get('code') if isinstance(payload, dict) else ''}"
+                continue
+            session = requests.Session()
+            login = session.post(
+                THREE_D_ORIGIN + THREE_D_LOGIN_PATH,
+                data={"code": auth_code},
+                headers={**headers, "content-type": "application/x-www-form-urlencoded"},
+                timeout=25,
+            )
+            login_payload = login.json()
+            if login.status_code != 200 or not login_payload.get("success"):
+                last_error = f"3d={login.status_code}/{login_payload.get('code') if isinstance(login_payload, dict) else ''}"
+                continue
+            new_cookies = []
+            for cookie in session.cookies:
+                if not cookie.name or cookie.value is None:
+                    continue
+                new_cookies.append({
+                    "name": cookie.name,
+                    "value": cookie.value,
+                    "domain": cookie.domain or ".jlc-3dp.cn",
+                    "path": cookie.path or "/",
+                    "secure": True,
+                })
+            if new_cookies:
+                context.add_cookies(new_cookies)
+            return True, ""
+        except Exception as exc:
+            last_error = type(exc).__name__
+    return False, last_error or "3D SSO failed"
 
 
 def _post(page, path: str, form: dict, timeout_ms: int = 20000):
@@ -174,6 +257,10 @@ def execute(page, task_date: str, group_code: str, previous=None) -> dict:
         )
         return result
     result["attempted"] = True
+    logged_in, login_error = _ensure_3d_login(page)
+    if not logged_in:
+        result.update(status="3D登录态未建立", detail=login_error, retryable=False)
+        return result
     try:
         page.goto(PAGE_URL, wait_until="domcontentloaded", timeout=60000)
     except Exception:
