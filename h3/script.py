@@ -144,6 +144,7 @@ try:
         box_lottery_complete,
         can_run_box_lottery_after_sign,
         empty_box_lottery,
+        is_box_lottery_forced,
         is_box_lottery_required,
     )
 except ImportError:
@@ -189,6 +190,7 @@ except ImportError:
         box_lottery_complete,
         can_run_box_lottery_after_sign,
         empty_box_lottery,
+        is_box_lottery_forced,
         is_box_lottery_required,
     )
 
@@ -3953,6 +3955,7 @@ def sign_in_account(
                     truthy(previous_result.get("sign_success")),
                     truthy(client.risk_controlled) or previous_risk_controlled,
                     banned_account,
+                    force=is_box_lottery_forced(task_start_date),
                 ):
                     if client.risk_controlled or previous_risk_controlled:
                         log(f"账号{account_index} - 签到触发风控，仍按组配置执行纸盒抽奖")

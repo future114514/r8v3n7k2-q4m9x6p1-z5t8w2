@@ -5,7 +5,10 @@ from unittest.mock import Mock
 
 import pytest
 
-from h3.box_lottery import empty_box_lottery, is_box_lottery_required, merge_box_records
+from h3.box_lottery import (
+    can_run_box_lottery_after_sign, empty_box_lottery, is_box_lottery_required,
+    merge_box_records,
+)
 from h3.mixed_batches import (
     account_metadata, batch_accounts, encode_chain_state, load_chain_state,
     new_chain_state, start_chain,
@@ -395,3 +398,11 @@ def test_test_group_is_still_manual_and_daily_controller_remains():
     assert '22 23 * * *' in controller
     assert 'weekly-cutover' not in controller
     assert not (root / 'weekly-box-lottery.yml').exists()
+
+def test_force_all_box_lottery_on_20261226():
+    for group in ('old1', 'wudi1', 'ld1', 'yyy1', 'll1', 'zh1', 'test'):
+        assert is_box_lottery_required('2026-12-26', group)
+    assert not is_box_lottery_required('2026-12-27', 'll1')
+    assert can_run_box_lottery_after_sign(
+        True, False, False, False, False, force=True
+    )

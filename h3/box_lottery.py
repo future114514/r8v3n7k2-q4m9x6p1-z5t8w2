@@ -7,18 +7,25 @@ ACTIVITY_CODE = (os.getenv("BOX_LOTTERY_ACTIVITY_CODE") or "LAEE").strip() or "L
 TURN_PATH = "/api/cgi/operationService/front/lottery/turn"
 COUNT_PATH = "/api/cgi/operationService/front/lottery/getLuckyKeyCount"
 CLAIM_PATH = "/api/cgi/operationService/front/lottery/receivePrize"
+FORCE_ALL_DATE = "2026-12-26"
+
+
+def is_box_lottery_forced(task_date: str) -> bool:
+    return str(task_date or "").strip()[:10] == FORCE_ALL_DATE
 
 
 def is_box_lottery_required(task_date: str, group_code: str, assigned_date: str = "") -> bool:
     code = str(group_code or "").strip().lower()
+    try:
+        current = datetime.strptime(str(task_date or "")[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return False
+    if is_box_lottery_forced(task_date):
+        return True
     if not (
         code.startswith(("old", "wudi", "ld", "yyy", "new"))
         or code == "test"
     ):
-        return False
-    try:
-        current = datetime.strptime(str(task_date or "")[:10], "%Y-%m-%d").date()
-    except ValueError:
         return False
 
     if current >= date(2026, 10, 6) and code != "test":
@@ -39,9 +46,12 @@ def can_run_box_lottery_after_sign(
     previous_sign_success: bool,
     risk_controlled: bool,
     banned_account: bool,
+    force: bool = False,
 ) -> bool:
     if not required or banned_account:
         return False
+    if force:
+        return True
     return bool(sign_success or previous_sign_success or risk_controlled)
 
 
