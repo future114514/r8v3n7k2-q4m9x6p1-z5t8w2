@@ -395,7 +395,8 @@ def test_test_group_is_still_manual_and_daily_controller_remains():
     root = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
     assert 'schedule:' not in (root / 'test-group.yml').read_text(encoding='utf-8')
     controller = (root / 'dynamic-controller.yml').read_text(encoding='utf-8')
-    assert '22 23 * * *' in controller
+    assert 'schedule:' not in controller
+    assert 'workflow_dispatch:' in controller
     assert 'weekly-cutover' not in controller
     assert not (root / 'weekly-box-lottery.yml').exists()
 
