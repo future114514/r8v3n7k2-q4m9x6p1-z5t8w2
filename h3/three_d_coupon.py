@@ -16,6 +16,7 @@ import requests
 # Monthly 3D coupon component. Each run establishes a separate
 # jlc-3dp.cn CAS session before querying eligibility.
 ENABLED = True
+SPECIAL_CLAIM_DATES = frozenset({"2026-12-27"})
 
 
 PAGE_URL = os.getenv("THREE_D_COUPON_PAGE_URL", "").strip()
@@ -50,7 +51,8 @@ def scheduled(task_date, group_code: str) -> bool:
     except ValueError:
         return False
     group = str(group_code or "").strip().lower()
-    return day.day == 1 and (group == "test" or bool(SUPPORTED_GROUP_RE.fullmatch(group)))
+    day_matches = day.day == 1 or day.isoformat() in SPECIAL_CLAIM_DATES
+    return day_matches and (group == "test" or bool(SUPPORTED_GROUP_RE.fullmatch(group)))
 
 
 def empty_result(task_date="", group_code="") -> dict:
