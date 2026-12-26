@@ -49,6 +49,16 @@ def test_feature_flag_disables_schedule(monkeypatch):
     assert not scheduled("2026-12-24", "old1")
 
 
+def test_special_date_claims_high_value_only():
+    page = FakePage(
+        {HIGH_VALUE_CODE: state(1), X_RESIN_CODE: state(2)},
+        {X_RESIN_CODE: {"code": 200, "success": True, "message": "领取成功"}},
+    )
+    result = execute(page, "2026-12-27", "old1")
+    assert result["complete"] and result["choice"] == "none"
+    assert page.claimed == []
+
+
 def test_special_claim_date_20261227():
     assert scheduled("2026-12-27", "old1")
     assert not scheduled("2026-12-28", "old1")

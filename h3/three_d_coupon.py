@@ -17,6 +17,7 @@ import requests
 # jlc-3dp.cn CAS session before querying eligibility.
 ENABLED = True
 SPECIAL_CLAIM_DATES = frozenset({"2026-12-27"})
+HIGH_VALUE_ONLY_DATES = frozenset({"2026-12-27"})
 
 
 PAGE_URL = os.getenv("THREE_D_COUPON_PAGE_URL", "").strip()
@@ -300,7 +301,9 @@ def execute(page, task_date: str, group_code: str, previous=None) -> dict:
     if _claimable(high):
         choices.append((HIGH_VALUE_CODE, "high_value", "高价值3D打印券"))
     # Only fall back after the official high-value state explicitly says it is unavailable.
-    if not _claimable(high) and _claimable(resin):
+    # The one-off Dec 27 run is strictly for the high-value coupon.
+    if (not _claimable(high) and _claimable(resin)
+            and _date_part(task_date) not in HIGH_VALUE_ONLY_DATES):
         choices.append((X_RESIN_CODE, "x_resin", "X树脂免费打印券"))
 
     if not choices:
