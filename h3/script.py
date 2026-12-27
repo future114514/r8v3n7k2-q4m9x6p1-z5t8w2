@@ -325,7 +325,9 @@ def truthy(v) -> bool:
 
 def execution_context() -> dict:
     group_code = (os.getenv('GROUP_CODE') or os.getenv('GROUP_NAME') or '').strip().lower()
-    if group_code.startswith('old'):
+    if group_code == 'newtest':
+        default_category = '新号测试全干组'
+    elif group_code.startswith('old'):
         default_category = '老号全干组'
     elif group_code.startswith(('wudi', 'new')):
         default_category = '无敌全干组'

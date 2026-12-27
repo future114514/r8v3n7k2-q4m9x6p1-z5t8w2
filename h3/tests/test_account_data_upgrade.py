@@ -1573,6 +1573,7 @@ class DynamicGroupTests(unittest.TestCase):
                 [
                     "2026-08-25-YYY全干组.xlsx",
                     "2026-08-25-同行不签到组.xlsx",
+                    "2026-08-25-新号测试全干组.xlsx",
                     "2026-08-25-无敌全干组.xlsx",
                     "2026-08-25-立东全干组.xlsx",
                     "2026-08-25-老号全干组.xlsx",

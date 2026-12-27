@@ -2296,6 +2296,7 @@ def main():
             "YYY全干组": {"yyy"},
             "同行不签到组": {"ll", "zh"},
             "测试组": {"test"},
+            "新号测试全干组": {"newtest"},
         }.get(summary_category, set())
         raw_records = [
             record
@@ -2315,7 +2316,7 @@ def main():
             and any(key[0].startswith(prefix) for prefix in allowed_prefixes)
         }
     if os.getenv('REPORT_MASTER') == 'true':
-        daily_code = re.compile(r'(?:old|wudi|new|ld|yyy|ll|zh)(?:[1-9]|1[0-9]|20)$')
+        daily_code = re.compile(r'(?:(?:old|wudi|new|ld|yyy|ll|zh)(?:[1-9]|1[0-9]|20)|newtest)$')
         credential_lookup = {k: v for k, v in credential_lookup.items() if isinstance(k[0], str) and daily_code.fullmatch(k[0])}
         account_lookup = {k: v for k, v in account_lookup.items() if k in credential_lookup}
         raw_records = [r for r in raw_records if daily_code.fullmatch(str(r.get('group_code') or ''))]

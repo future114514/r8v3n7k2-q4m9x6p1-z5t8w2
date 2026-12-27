@@ -241,7 +241,7 @@ def test_category_bundle_includes_master_weekly_and_full_message(tmp_path, monke
     monkeypatch.setattr(reports, 'send_telegram_documents', documents)
     monkeypatch.setattr(reports, 'acknowledge', ack)
     assert reports.main() == (1 if failed_page else 0)
-    assert len(documents.call_args.args[0]) == (7 if include_weekly else 6)
+    assert len(documents.call_args.args[0]) == len(reports.CATEGORIES) + 1 + (1 if include_weekly else 0)
     assert text.call_count > 1 and documents.call_count == 1
     assert all(telegram_size(call.args[0]) <= 4096 for call in text.call_args_list)
     assert '完整奖品' in ''.join(call.args[0] for call in text.call_args_list)
