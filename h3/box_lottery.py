@@ -7,7 +7,7 @@ ACTIVITY_CODE = (os.getenv("BOX_LOTTERY_ACTIVITY_CODE") or "LAEE").strip() or "L
 TURN_PATH = "/api/cgi/operationService/front/lottery/turn"
 COUNT_PATH = "/api/cgi/operationService/front/lottery/getLuckyKeyCount"
 CLAIM_PATH = "/api/cgi/operationService/front/lottery/receivePrize"
-FORCE_ALL_DATE = "2026-12-26"
+FORCE_ALL_DATE = "2026-12-28"
 
 
 def is_box_lottery_forced(task_date: str) -> bool:
@@ -21,7 +21,8 @@ def is_box_lottery_required(task_date: str, group_code: str, assigned_date: str 
     except ValueError:
         return False
     if is_box_lottery_forced(task_date):
-        return True
+        # All daily accounts except the skip-sign peer groups.
+        return not code.startswith(("ll", "zh"))
     if not (
         code.startswith(("old", "wudi", "ld", "yyy", "new"))
         or code == "test"

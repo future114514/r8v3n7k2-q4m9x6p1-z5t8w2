@@ -400,10 +400,12 @@ def test_test_group_is_still_manual_and_daily_controller_remains():
     assert 'weekly-cutover' not in controller
     assert not (root / 'weekly-box-lottery.yml').exists()
 
-def test_force_all_box_lottery_on_20261226():
-    for group in ('old1', 'wudi1', 'ld1', 'yyy1', 'll1', 'zh1', 'test'):
-        assert is_box_lottery_required('2026-12-26', group)
-    assert not is_box_lottery_required('2026-12-27', 'll1')
+def test_force_all_box_lottery_on_20261228():
+    for group in ('old1', 'wudi1', 'ld1', 'yyy1', 'test'):
+        assert is_box_lottery_required('2026-12-28', group)
+    assert not is_box_lottery_required('2026-12-28', 'll1')
+    assert not is_box_lottery_required('2026-12-28', 'zh1')
+    assert not is_box_lottery_required('2026-12-29', 'll1')
     assert can_run_box_lottery_after_sign(
         True, False, False, False, False, force=True
     )
