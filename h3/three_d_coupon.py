@@ -103,29 +103,23 @@ def _success(payload) -> bool:
     return payload.get("code") in (0, 200, "0", "200") and payload.get("success") is not False
 
 
-def _ensure_3d_login(page) -> tuple[bool, str]:
-    """Establish the separate jlc-3dp.cn CAS session from the JLC browser cookies."""
+def _open_3d_session(page):
+    """Return a jlc-3dp.cn requests session, or (None, reason).
+
+    A None session with an empty reason means the lightweight unit-test page has
+    no browser context; execute() then uses the legacy page fallback.
+    """
     context = getattr(page, "context", None)
     if context is None:
-        # Unit tests use a lightweight fake page; they inject API responses directly.
-        return True, ""
+        return None, ""
     try:
         browser_cookies = context.cookies()
     except Exception:
-        return False, "browser cookies unavailable"
+        return None, "browser cookies unavailable"
     cookie_map = {
         str(cookie.get("name")): str(cookie.get("value") or "")
         for cookie in browser_cookies
         if cookie.get("name")
-    }
-    if cookie_map.get("SANWEIHOU_SESSION_ID"):
-        return True, ""
-    if not cookie_map.get("tgc"):
-        return False, "missing passport tgc"
-    passport_cookies = {
-        name: cookie_map[name]
-        for name in ("tgc", "PROD-JLC-CAS-SID", "JSESSIONID")
-        if cookie_map.get(name)
     }
     headers = {
         "accept": "application/json, text/plain, */*",
@@ -133,6 +127,31 @@ def _ensure_3d_login(page) -> tuple[bool, str]:
         "origin": "https://www.jlc.com",
         "referer": "https://www.jlc.com/",
         "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+    }
+    if cookie_map.get("SANWEIHOU_SESSION_ID"):
+        session = requests.Session()
+        for cookie in browser_cookies:
+            name = str(cookie.get("name") or "")
+            value = cookie.get("value")
+            domain = str(cookie.get("domain") or "")
+            if not name or value is None or "jlc-3dp.cn" not in domain:
+                continue
+            session.cookies.set(
+                name,
+                str(value),
+                domain=domain,
+                path=str(cookie.get("path") or "/"),
+            )
+        if session.cookies:
+            session.headers.update(headers)
+            return session, ""
+        return None, "3D session cookie incomplete"
+    if not cookie_map.get("tgc"):
+        return None, "missing passport tgc"
+    passport_cookies = {
+        name: cookie_map[name]
+        for name in ("tgc", "PROD-JLC-CAS-SID", "JSESSIONID")
+        if cookie_map.get(name)
     }
     last_error = ""
     for _ in range(2):
@@ -161,24 +180,46 @@ def _ensure_3d_login(page) -> tuple[bool, str]:
             if login.status_code != 200 or not login_payload.get("success"):
                 last_error = f"3d={login.status_code}/{login_payload.get('code') if isinstance(login_payload, dict) else ''}"
                 continue
-            new_cookies = []
-            for cookie in session.cookies:
-                if not cookie.name or cookie.value is None:
-                    continue
-                new_cookies.append({
-                    "name": cookie.name,
-                    "value": cookie.value,
-                    "domain": cookie.domain or ".jlc-3dp.cn",
-                    "path": cookie.path or "/",
-                    "secure": True,
-                })
-            if new_cookies:
-                context.add_cookies(new_cookies)
-            return True, ""
+            session.headers.update(headers)
+            return session, ""
         except Exception as exc:
             last_error = type(exc).__name__
-    return False, last_error or "3D SSO failed"
+    return None, last_error or "3D SSO failed"
 
+
+def _session_post(session, path: str, form: dict):
+    headers = {
+        "accept": "application/json, text/plain, */*",
+        "content-type": "application/x-www-form-urlencoded;charset=UTF-8",
+        "origin": THREE_D_ORIGIN,
+        "referer": PAGE_URL or (THREE_D_ORIGIN + "/freePrint"),
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+    }
+    for _ in range(2):
+        try:
+            response = session.post(
+                THREE_D_ORIGIN + path,
+                data=form,
+                headers=headers,
+                timeout=20,
+            )
+            try:
+                payload = response.json()
+            except Exception:
+                payload = None
+            if isinstance(payload, dict):
+                return payload
+        except Exception:
+            pass
+    return None
+
+
+def _session_state(session, code: str):
+    return _session_post(session, STATUS_PATH, {"operationPromotionEnum": code})
+
+
+def _session_claim(session, code: str):
+    return _session_post(session, CLAIM_PATH, {"operationPromotionEnum": code})
 
 def _post(page, path: str, form: dict, timeout_ms: int = 20000):
     return page.evaluate(
@@ -252,28 +293,51 @@ def execute(page, task_date: str, group_code: str, previous=None) -> dict:
     result = safe_result(previous, task_date, group_code)
     if not result["required"] or result.get("complete") or not result.get("retryable", True):
         return result
-    if not PAGE_URL:
-        result.update(
-            status="3D打印券页面地址未配置",
-            detail="缺少环境变量 THREE_D_COUPON_PAGE_URL",
-            retryable=False,
-        )
-        return result
-    result["attempted"] = True
-    logged_in, login_error = _ensure_3d_login(page)
-    if not logged_in:
-        result.update(status="3D登录态未建立", detail=login_error, retryable=False)
-        return result
-    try:
-        page.goto(PAGE_URL, wait_until="domcontentloaded", timeout=60000)
-    except Exception:
-        result.update(status="3D打印券页面加载失败", detail="页面加载超时或网络异常", retryable=True)
-        return result
 
-    high = _state(page, HIGH_VALUE_CODE)
-    resin = _state(page, X_RESIN_CODE)
+    # In production the browser context carries the JLC passport cookie.  Use a
+    # direct requests session for the 3D site instead of loading its heavy web
+    # page for every account; the page is only a test/legacy fallback.
+    direct = getattr(page, "context", None) is not None
+    if direct:
+        session, login_error = _open_3d_session(page)
+        if session is None:
+            result.update(
+                attempted=True,
+                status="3D登录态未建立",
+                detail=login_error,
+                retryable=False,
+            )
+            return result
+        state_fn = lambda code: _session_state(session, code)
+        claim_fn = lambda code: _session_claim(session, code)
+        failure_retryable = False
+    else:
+        if not PAGE_URL:
+            result.update(
+                status="3D打印券页面地址未配置",
+                detail="缺少环境变量 THREE_D_COUPON_PAGE_URL",
+                retryable=False,
+            )
+            return result
+        result["attempted"] = True
+        try:
+            page.goto(PAGE_URL, wait_until="domcontentloaded", timeout=60000)
+        except Exception:
+            result.update(status="3D打印券页面加载失败", detail="页面加载超时或网络异常", retryable=True)
+            return result
+        state_fn = lambda code: _state(page, code)
+        claim_fn = lambda code: _claim(page, code)
+        failure_retryable = True
+
+    result["attempted"] = True
+    high = state_fn(HIGH_VALUE_CODE)
+    resin = state_fn(X_RESIN_CODE)
     if high is None or resin is None:
-        result.update(status="3D打印券资格查询失败", detail="官方资格接口未完整返回", retryable=True)
+        result.update(
+            status="3D打印券资格查询失败",
+            detail="官方资格接口未完整返回",
+            retryable=failure_retryable,
+        )
         return result
 
     if _already_received(high):
@@ -286,9 +350,8 @@ def execute(page, task_date: str, group_code: str, previous=None) -> dict:
         return result
     if not _success(high) or not _success(resin):
         detail = _text(high) or _text(resin) or "官方资格接口未确认成功"
-        # A failed/expired login must never be mistaken for zero eligibility.
         status = "3D登录态未建立" if any(hint in detail for hint in AUTH_HINTS) else "3D打印券资格查询失败"
-        result.update(status=status, detail=detail, retryable=True)
+        result.update(status=status, detail=detail, retryable=failure_retryable)
         return result
 
     # A WeChat-binding requirement is an account terminal state, per policy.
@@ -312,9 +375,13 @@ def execute(page, task_date: str, group_code: str, previous=None) -> dict:
         return result
 
     code, choice, name = choices[0]
-    claimed = _claim(page, code)
+    claimed = claim_fn(code)
     if claimed is None:
-        result.update(status="3D打印券领取结果未知", detail="领取接口未返回可确认结果", retryable=True)
+        result.update(
+            status="3D打印券领取结果未知",
+            detail="领取接口未返回可确认结果",
+            retryable=failure_retryable,
+        )
         return result
     if _success(claimed):
         result.update(complete=True, retryable=False, choice=choice, coupon_name=name,
@@ -327,10 +394,13 @@ def execute(page, task_date: str, group_code: str, previous=None) -> dict:
             hint in claim_text for hint in ("已领取", "领取过", "本月", "当月")
         )
         if choice == "high_value" and may_fallback and _claimable(resin) and not _wechat_required(resin):
-            fallback = _claim(page, X_RESIN_CODE)
+            fallback = claim_fn(X_RESIN_CODE)
             if fallback is None:
-                result.update(status="X树脂免费打印券领取结果未知", detail="退回领取接口未返回可确认结果",
-                              retryable=True)
+                result.update(
+                    status="X树脂免费打印券领取结果未知",
+                    detail="退回领取接口未返回可确认结果",
+                    retryable=failure_retryable,
+                )
                 return result
             if _success(fallback) or _terminal_message(fallback):
                 result.update(complete=True, retryable=False, choice="x_resin", coupon_name="X树脂免费打印券",
@@ -340,9 +410,12 @@ def execute(page, task_date: str, group_code: str, previous=None) -> dict:
         result.update(complete=True, retryable=False, choice=choice, coupon_name=name,
                       status=f"{name}无法领取", detail=_text(claimed))
         return result
-    result.update(status="3D打印券领取失败", detail=_text(claimed) or "官方接口未确认成功", retryable=True)
+    result.update(
+        status="3D打印券领取失败",
+        detail=_text(claimed) or "官方接口未确认成功",
+        retryable=failure_retryable,
+    )
     return result
-
 
 def merge_results(first, second, task_date="", group_code="") -> dict:
     left = safe_result(first, task_date, group_code)

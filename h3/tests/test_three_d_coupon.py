@@ -108,6 +108,35 @@ def test_login_failure_is_not_misclassified_as_no_eligibility():
     assert not result["complete"] and result["retryable"]
 
 
+class FakeDirectPage:
+    context = object()
+
+
+def test_direct_session_prefers_high_value(monkeypatch):
+    page = FakeDirectPage()
+    monkeypatch.setattr(three_d_coupon, "_open_3d_session", lambda _page: (object(), ""))
+    monkeypatch.setattr(
+        three_d_coupon, "_session_state",
+        lambda _session, code: state(2),
+    )
+    monkeypatch.setattr(
+        three_d_coupon, "_session_claim",
+        lambda _session, code: {"code": 200, "success": True, "message": "领取成功"},
+    )
+    result = execute(page, "2027-06-01", "old1")
+    assert result["complete"] and result["choice"] == "high_value"
+    assert result["attempted"]
+
+
+def test_direct_state_failure_is_terminal_not_retryable(monkeypatch):
+    page = FakeDirectPage()
+    monkeypatch.setattr(three_d_coupon, "_open_3d_session", lambda _page: (object(), ""))
+    monkeypatch.setattr(three_d_coupon, "_session_state", lambda _session, _code: None)
+    result = execute(page, "2027-06-01", "old1")
+    assert result["status"] == "3D打印券资格查询失败"
+    assert not result["complete"] and not result["retryable"]
+
+
 def test_separate_pcb_and_smt_rows_are_recognized_as_bundle_history():
     expired = [
         {"name": "PCB高多层150元优惠券", "business_type": "PCB"},

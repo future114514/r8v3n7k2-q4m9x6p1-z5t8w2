@@ -3888,6 +3888,14 @@ def sign_in_account(
             secretkey = secretkey_holder['value']
             result['token_extracted'] = bool(access_token)
             result['secretkey_extracted'] = bool(secretkey)
+            if not access_token and 'three_d_coupon' in components:
+                three_d = result.get('three_d_coupon') or {}
+                if three_d.get('required') and not three_d.get('complete'):
+                    three_d.update(
+                        status='未登录，未执行3D打印券',
+                        detail='未取得登录token', complete=True, retryable=False, attempted=False,
+                    )
+                    result['three_d_coupon'] = three_d
             if protocol_password_error and not access_token:
                 result['password_error'] = True
                 result['sign_status'] = '密码错误'
@@ -3896,6 +3904,22 @@ def sign_in_account(
             if access_token:
                 client = ApiClient(access_token, secretkey, account_index, page, user_agent=ua_string)
                 client.hydrate_from_previous(previous_result)
+                if not banned_account and 'three_d_coupon' in components:
+                    result['three_d_coupon'] = execute_three_d_coupon(
+                        page,
+                        task_start_date,
+                        execution.get('group_code'),
+                        previous_result.get('three_d_coupon'),
+                    )
+                    log(
+                        f"账号{account_index} - 3D打印券："
+                        f"{result['three_d_coupon'].get('status') or '状态未知'}"
+                    )
+                if banned_account and 'three_d_coupon' in components:
+                    three_d = result.get('three_d_coupon') or {}
+                    if three_d.get('required'):
+                        three_d.update(status='账号封禁，未执行3D打印券', complete=True, retryable=False)
+                        result['three_d_coupon'] = three_d
                 client.box_lottery_required = is_box_lottery_required(
                     task_start_date, execution.get('group_code')
                 )
@@ -3977,17 +4001,6 @@ def sign_in_account(
 
                 if not banned_account and "gift" in components:
                     client.execute_listing_gift(task_start_date)
-                if not banned_account and "three_d_coupon" in components:
-                    result['three_d_coupon'] = execute_three_d_coupon(
-                        page,
-                        task_start_date,
-                        execution.get('group_code'),
-                        previous_result.get('three_d_coupon'),
-                    )
-                    log(
-                        f"账号{account_index} - 3D打印券："
-                        f"{result['three_d_coupon'].get('status') or '状态未知'}"
-                    )
                 # A gift-only retry still needs a fresh coupon snapshot: the
                 # bundle may have issued new coupons, and the original result
                 # can predate the claim.  Keep all other component scoping
