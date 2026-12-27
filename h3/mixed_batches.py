@@ -27,7 +27,7 @@ except ImportError:
 GROUP_PREFIXES = ("old", "wudi", "ld", "yyy", "ll", "zh")
 GROUP_CODES = tuple(
     f"{prefix}{index}" for prefix in GROUP_PREFIXES for index in range(1, 21)
-)
+) + ("newtest",)
 LEGACY_GROUP_CODES = tuple(f"new{index}" for index in range(1, 21))
 FROZEN_GROUP_CODES = GROUP_CODES + LEGACY_GROUP_CODES
 TEST_GROUP_CODE = "test"
@@ -73,6 +73,8 @@ def chain_is_current(state: dict, now=None) -> bool:
 
 
 def category_for(source_group: str) -> str:
+    if source_group == "newtest":
+        return "新号测试全干组"
     if source_group.startswith("old"):
         return "老号全干组"
     if source_group.startswith(("wudi", "new")):

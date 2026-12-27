@@ -197,6 +197,7 @@ env:
   zh18: ${{ secrets.zh18 }}
   zh19: ${{ secrets.zh19 }}
   zh20: ${{ secrets.zh20 }}
+  newtest: ${{ secrets.NEWTEST }}
   gift_test: ${{ inputs.gift_test_mode && secrets.GIFT_TEST || '' }}
   BASE_URL: ${{ secrets.BASE_URL }}
   PASSPORT_URL: ${{ secrets.PASSPORT_URL }}

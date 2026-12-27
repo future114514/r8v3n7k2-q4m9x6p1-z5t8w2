@@ -173,6 +173,7 @@ env:
   zh18: ${{ secrets.zh18 }}
   zh19: ${{ secrets.zh19 }}
   zh20: ${{ secrets.zh20 }}
+  newtest: ${{ secrets.NEWTEST }}
 
 permissions:
   contents: write

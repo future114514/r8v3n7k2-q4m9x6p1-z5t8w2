@@ -14,7 +14,7 @@ import requests
 
 
 GROUP_PREFIXES = ("old", "wudi", "ld", "yyy", "ll", "zh")
-GROUP_CODES = [f"{prefix}{index}" for prefix in GROUP_PREFIXES for index in range(1, 21)]
+GROUP_CODES = [f"{prefix}{index}" for prefix in GROUP_PREFIXES for index in range(1, 21)] + ["newtest"]
 LEGACY_GROUP_CODES = [f"new{index}" for index in range(1, 21)]
 GROUP_WORKFLOW_FILE = "dynamic-group.yml"
 SUMMARY_WORKFLOW_FILE = "dynamic-summary.yml"
@@ -22,6 +22,8 @@ DISPATCH_ATTEMPTS = 3
 
 
 def category_for(code: str) -> str:
+    if code == "newtest":
+        return "新号测试全干组"
     if code.startswith("old"):
         return "老号全干组"
     if code.startswith(("wudi", "new")):

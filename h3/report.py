@@ -405,7 +405,9 @@ def normalize_record(
     account_category = str(
         record.get("account_category") or payload.get("account_category") or ""
     ).strip()
-    if group_code.startswith(("wudi", "new")):
+    if group_code == "newtest":
+        account_category = "新号测试全干组"
+    elif group_code.startswith(("wudi", "new")):
         account_category = "无敌全干组"
     elif group_code.startswith("ld"):
         account_category = "立东全干组"
@@ -541,7 +543,9 @@ def build_missing_record(
 ) -> dict:
     group_code = str(group_identity).lower() if isinstance(group_identity, str) else ""
     group_number = safe_int(group_identity, 0) if not group_code else 0
-    if group_code.startswith("old"):
+    if group_code == "newtest":
+        category = "新号测试全干组"
+    elif group_code.startswith("old"):
         category = "老号全干组"
     elif group_code.startswith(("wudi", "new")):
         category = "无敌全干组"

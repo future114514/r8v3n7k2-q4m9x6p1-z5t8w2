@@ -29,7 +29,7 @@ STATUS_PATH = "/3dp/coupon/enableReceiveFreeNew"
 CLAIM_PATH = "/3dp/coupon/receiveCoupons"
 HIGH_VALUE_CODE = "FREE_NEW_MULTI_MATERIAL"
 X_RESIN_CODE = "FREE_NEW_X_MATERIAL"
-SUPPORTED_GROUP_RE = re.compile(r"(?:old|wudi|new|ld|yyy|ll|zh)(?:[1-9]|1[0-9]|20)$")
+SUPPORTED_GROUP_RE = re.compile(r"(?:(?:old|wudi|new|ld|yyy|ll|zh)(?:[1-9]|1[0-9]|20)|newtest)$")
 TERMINAL_HINTS = (
     "已领取", "领取过", "不可重复", "本月", "当月", "资格不足", "不满足",
     "不可领取", "无法领取", "额度不足", "已抢完", "已领完", "活动结束",
