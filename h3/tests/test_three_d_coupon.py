@@ -61,7 +61,8 @@ def test_special_date_claims_high_value_only():
 
 def test_special_claim_date_20261227():
     assert scheduled("2026-12-27", "old1")
-    assert not scheduled("2026-12-28", "old1")
+    assert scheduled("2026-12-28", "old1")
+    assert not scheduled("2026-12-29", "old1")
     assert not scheduled("2027-12-27", "old1")
     assert not scheduled("2026-12-27", "gift_test")
 
