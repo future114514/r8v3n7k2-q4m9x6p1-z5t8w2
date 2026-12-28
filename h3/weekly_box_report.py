@@ -144,11 +144,19 @@ def frozen_snapshot(store, week):
             row["box_lottery"] = checkpoint.rows
             row["report_status"] = classify(checkpoint.rows, "状态缺失" if checkpoint.sha is None else "")
         except Exception:
-            row["box_lottery"] = []
-            row["report_status"] = "状态不可核实"
+            time.sleep(0.25)
+            try:
+                checkpoint = AccountCheckpoint(store, account)
+                row["box_lottery"] = checkpoint.rows
+                row["report_status"] = classify(checkpoint.rows, "状态缺失" if checkpoint.sha is None else "")
+            except Exception:
+                row["box_lottery"] = []
+                row["report_status"] = "状态不可核实"
         return row
 
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    # Contents API is rate-limited; a lower fan-out avoids turning checkpoint reads
+    # into "状态不可核实" rows during the weekly snapshot.
+    with ThreadPoolExecutor(max_workers=2) as pool:
         rows = list(pool.map(load, roster["accounts"]))
     snapshot = {"week_id": week, "cycle_dates": roster["cycle_dates"], "rows": rows}
     nonce = os.urandom(12)

@@ -91,6 +91,7 @@ class WeeklyStore:
     """Only whitelisted metadata and prizes are saved, never full results."""
 
     def __init__(self):
+        self._branch_ready = False
         self.api = os.environ['GITHUB_API_URL'].rstrip('/')
         self.repo = os.environ['GITHUB_REPOSITORY']
         self.token = os.environ['GITHUB_TOKEN']
@@ -113,8 +114,11 @@ class WeeklyStore:
         return response
 
     def ensure_branch(self):
+        if self._branch_ready:
+            return
         response = self.request('GET', f'git/ref/heads/{STATE_BRANCH}')
         if response.status_code == 200:
+            self._branch_ready = True
             return
         ref = os.getenv('GITHUB_REF_NAME') or 'main'
         head = self.request('GET', f'git/ref/heads/{ref}')
@@ -125,6 +129,7 @@ class WeeklyStore:
         })
         if created.status_code not in (201, 422):
             raise RuntimeError('weekly state branch creation failed')
+        self._branch_ready = True
 
     def read(self, path):
         response = self.request('GET', f'contents/{path}', params={'ref': STATE_BRANCH})
