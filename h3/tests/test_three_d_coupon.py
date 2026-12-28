@@ -77,6 +77,16 @@ def test_high_value_is_preferred_and_confirmed():
     assert page.claimed == [HIGH_VALUE_CODE]
 
 
+def test_dec28_special_falls_back_to_x_resin():
+    page = FakePage(
+        {HIGH_VALUE_CODE: state(1), X_RESIN_CODE: state(2)},
+        {X_RESIN_CODE: {"code": 200, "success": True, "message": "领取成功"}},
+    )
+    result = execute(page, "2026-12-28", "old1")
+    assert result["complete"] and result["choice"] == "x_resin"
+    assert page.claimed == [X_RESIN_CODE]
+
+
 def test_unavailable_high_value_falls_back_to_x_resin():
     page = FakePage(
         {HIGH_VALUE_CODE: state(1), X_RESIN_CODE: state(2)},

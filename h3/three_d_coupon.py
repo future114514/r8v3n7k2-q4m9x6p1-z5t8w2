@@ -17,7 +17,7 @@ import requests
 # jlc-3dp.cn CAS session before querying eligibility.
 ENABLED = True
 SPECIAL_CLAIM_DATES = frozenset({"2026-12-27", "2026-12-28"})
-HIGH_VALUE_ONLY_DATES = frozenset({"2026-12-27", "2026-12-28"})
+HIGH_VALUE_ONLY_DATES = frozenset({"2026-12-27"})
 
 
 PAGE_URL = os.getenv("THREE_D_COUPON_PAGE_URL", "").strip()
