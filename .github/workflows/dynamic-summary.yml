@@ -209,6 +209,32 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_API_URL: ${{ github.api_url }}
         run: python h3/category_reports.py results
+      - name: Push master sheet to manager
+        env:
+          JLC_MANAGER_EXTERNAL_URL: ${{ secrets.JLC_MANAGER_EXTERNAL_URL }}
+          JLC_MANAGER_EXTERNAL_TOKEN: ${{ secrets.JLC_MANAGER_EXTERNAL_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${JLC_MANAGER_EXTERNAL_URL:-}" ] || [ -z "${JLC_MANAGER_EXTERNAL_TOKEN:-}" ]; then
+            echo "manager sheet sync skipped: secrets not configured"
+            exit 0
+          fi
+          shopt -s nullglob
+          files=(results/*-超级总表.xlsx)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "manager sheet sync skipped: no master sheet in this run"
+            exit 0
+          fi
+          for f in "${files[@]}"; do
+            echo "uploading $f"
+            curl -fsS --max-time 120 -X POST \
+              -H "Authorization: Bearer $JLC_MANAGER_EXTERNAL_TOKEN" \
+              -F "file=@$f" \
+              -F updateVoucher=true -F updateSeckillCount=true -F importSeckillGoods=true \
+              -F "remark=每日签到表自动同步" \
+              "$JLC_MANAGER_EXTERNAL_URL/api/v1/external/account-sheet-sync"
+            echo
+          done
       - name: Resume daily entry after isolated recovery
         if: always()
         env:
